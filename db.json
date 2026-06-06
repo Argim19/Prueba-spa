@@ -1,0 +1,82 @@
+{
+  "users": [
+    {
+      "id": "1",
+      "email": "admin@test.com",
+      "password": "A123456",
+      "role": "admin",
+      "name": "Administrador"
+    },
+    {
+      "id": "2",
+      "email": "user@test.com",
+      "password": "A123456",
+      "role": "user",
+      "name": "Usuario"
+    },
+    {
+      "id": "3",
+      "email": "user2@test.com",
+      "password": "A123456",
+      "role": "user",
+      "name": "Usuario 2"
+    }
+  ],
+  "functions": [
+    {
+      "id": "1",
+      "movieTitle": "Avatar 2",
+      "roomName": "Sala A",
+      "date": "2026-01-15",
+      "time": "08:00",
+      "totalCapacity": 50,
+      "availableSeats": 50,
+      "status": "active"
+    },
+    {
+      "id": "2",
+      "movieTitle": "Superman",
+      "roomName": "Sala B",
+      "date": "2026-01-15",
+      "time": "10:00",
+      "totalCapacity": 40,
+      "availableSeats": 40,
+      "status": "active"
+    },
+    {
+      "id": "SStu_HvU9kY",
+      "movieTitle": "Batman",
+      "roomName": "Sala A",
+      "date": "2026-06-10",
+      "time": "17:20",
+      "totalCapacity": 30,
+      "availableSeats": 30,
+      "status": "canceled"
+    }
+  ],
+  "reservations": [
+    {
+      "id": "2",
+      "userId": "3",
+      "functionId": "2",
+      "movieTitle": "Superman",
+      "roomName": "Sala B",
+      "date": "2026-01-15",
+      "time": "10:00",
+      "ticketsCount": 3,
+      "status": "pending"
+    },
+    {
+      "userId": "3",
+      "functionId": "2",
+      "movieTitle": "Superman",
+      "roomName": "Sala B",
+      "date": "2026-01-15",
+      "time": "10:00",
+      "ticketsCount": 7,
+      "status": "pending",
+      "id": "Fp6ciM0zP1w"
+    }
+  ],
+  "$schema": "./node_modules/json-server/schema.json"
+}
