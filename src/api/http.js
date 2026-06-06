@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:3001";
+const API_URL = "https://cine-api-josue.onrender.com";
 
 const request = async (endpoint, options = {}) => {
   try {

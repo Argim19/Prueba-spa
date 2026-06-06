@@ -1,8 +1,7 @@
 import ReservationCard from "@components/ReservationCard";
 import { getSession } from "@/utils";
 
-const API_RESERVATIONS = "http://localhost:3000/reservations";
-const API_FUNCTIONS = "http://localhost:3000/functions";
+import { http } from "../api/http.js";
 
 export const homeController = async () => {
   const container = document.querySelector("#reservationsContainer");
@@ -18,20 +17,23 @@ export const homeController = async () => {
   const form = document.querySelector("#reservationForm");
 
   const renderReservations = async () => {
-    const res = await fetch(API_RESERVATIONS);
-    const allReservations = await res.json();
+    try {
+      const allReservations = await http.get("/reservations");
 
-    const filtered =
-      user.role === "admin"
-        ? allReservations
-        : allReservations.filter(
-            (r) => r.userId?.toString() === user.id?.toString(),
-          );
+      const filtered =
+        user.role === "admin"
+          ? allReservations
+          : allReservations.filter(
+              (r) => r.userId?.toString() === user.id?.toString(),
+            );
 
-    if (container) {
-      container.innerHTML = filtered?.length
-        ? filtered.map((r) => ReservationCard(r)).join("")
-        : `<p class="text-slate-500 text-center py-4">No tienes reservas creadas.</p>`;
+      if (container) {
+        container.innerHTML = filtered?.length
+          ? filtered.map((r) => ReservationCard(r)).join("")
+          : `<p class="text-slate-500 text-center py-4">No tienes reservas creadas.</p>`;
+      }
+    } catch (error) {
+      console.error("Error al renderizar:", error);
     }
   };
 
@@ -44,38 +46,29 @@ export const homeController = async () => {
     const action = button.getAttribute("data-action");
     const reservationId = button.getAttribute("data-id");
 
-    const resTarget = await fetch(`${API_RESERVATIONS}/${reservationId}`);
-    const reservation = await resTarget.json();
-
-    const resFunc = await fetch(`${API_FUNCTIONS}/${reservation.functionId}`);
-    const movieFunction = await resFunc.json();
-
     try {
+      const reservation = await http.get(`/reservations/${reservationId}`);
+      const movieFunction = await http.get(
+        `/functions/${reservation.functionId}`,
+      );
+
       if (action === "approve") {
-        await fetch(`${API_RESERVATIONS}/${reservationId}`, {
-          method: "PATCH",
-          body: JSON.stringify({ status: "confirmed" }),
-          headers: { "Content-Type": "application/json" },
+        await http.patch(`/reservations/${reservationId}`, {
+          status: "confirmed",
         });
       } else if (action === "reject" || action === "cancel") {
-        await fetch(`${API_RESERVATIONS}/${reservationId}`, {
-          method: "PATCH",
-          body: JSON.stringify({ status: "canceled" }),
-          headers: { "Content-Type": "application/json" },
+        await http.patch(`/reservations/${reservationId}`, {
+          status: "canceled",
         });
 
         const nuevosCupos =
           movieFunction.availableSeats + reservation.ticketsCount;
-        await fetch(`${API_FUNCTIONS}/${reservation.functionId}`, {
-          method: "PATCH",
-          body: JSON.stringify({ availableSeats: nuevosCupos }),
-          headers: { "Content-Type": "application/json" },
+        await http.patch(`/functions/${reservation.functionId}`, {
+          availableSeats: nuevosCupos,
         });
       } else if (action === "delete") {
         if (confirm("¿Eliminar de forma permanente?")) {
-          await fetch(`${API_RESERVATIONS}/${reservationId}`, {
-            method: "DELETE",
-          });
+          await http.delete(`/reservations/${reservationId}`);
         } else return;
       } else if (action === "edit") {
         editingReservationId = reservationId;
@@ -127,48 +120,40 @@ export const homeController = async () => {
     const selectedFunctionId = form.functionId.value;
     const requestedTickets = parseInt(form.ticketsCount.value);
 
-    const resFunc = await fetch(`${API_FUNCTIONS}/${selectedFunctionId}`);
-    const movieFunction = await resFunc.json();
+    try {
+      const movieFunction = await http.get(`/functions/${selectedFunctionId}`);
 
-    if (movieFunction.status === "canceled") {
-      alert("la funcion ha sido cancelada");
-      return;
-    }
+      if (movieFunction.status === "canceled") {
+        alert("la funcion ha sido cancelada");
+        return;
+      }
 
-    let cuposDisponibles = movieFunction.availableSeats;
-    if (editingReservationId) {
-      cuposDisponibles += oldTicketsCount;
-    }
+      let cuposDisponibles = movieFunction.availableSeats;
+      if (editingReservationId) {
+        cuposDisponibles += oldTicketsCount;
+      }
 
-    if (requestedTickets > cuposDisponibles) {
-      alert(`No hay suficientes asientos`);
-      return;
-    }
+      if (requestedTickets > cuposDisponibles) {
+        alert(`No hay suficientes asientos`);
+        return;
+      }
 
-    if (editingReservationId) {
-      await fetch(`${API_RESERVATIONS}/${editingReservationId}`, {
-        method: "PATCH",
-        body: JSON.stringify({
+      if (editingReservationId) {
+        await http.patch(`/reservations/${editingReservationId}`, {
           functionId: selectedFunctionId,
           movieTitle: movieFunction.movieTitle,
           roomName: movieFunction.roomName,
           date: movieFunction.date,
           time: movieFunction.time,
           ticketsCount: requestedTickets,
-        }),
-        headers: { "Content-Type": "application/json" },
-      });
+        });
 
-      const balanceCupos = cuposDisponibles - requestedTickets;
-      await fetch(`${API_FUNCTIONS}/${selectedFunctionId}`, {
-        method: "PATCH",
-        body: JSON.stringify({ availableSeats: balanceCupos }),
-        headers: { "Content-Type": "application/json" },
-      });
-    } else {
-      await fetch(API_RESERVATIONS, {
-        method: "POST",
-        body: JSON.stringify({
+        const balanceCupos = cuposDisponibles - requestedTickets;
+        await http.patch(`/functions/${selectedFunctionId}`, {
+          availableSeats: balanceCupos,
+        });
+      } else {
+        await http.post("/reservations", {
           userId: user.id,
           functionId: selectedFunctionId,
           movieTitle: movieFunction.movieTitle,
@@ -177,22 +162,21 @@ export const homeController = async () => {
           time: movieFunction.time,
           ticketsCount: requestedTickets,
           status: "pending",
-        }),
-        headers: { "Content-Type": "application/json" },
-      });
+        });
 
-      const balanceCupos = movieFunction.availableSeats - requestedTickets;
-      await fetch(`${API_FUNCTIONS}/${selectedFunctionId}`, {
-        method: "PATCH",
-        body: JSON.stringify({ availableSeats: balanceCupos }),
-        headers: { "Content-Type": "application/json" },
-      });
+        const balanceCupos = movieFunction.availableSeats - requestedTickets;
+        await http.patch(`/functions/${selectedFunctionId}`, {
+          availableSeats: balanceCupos,
+        });
+      }
+
+      editingReservationId = null;
+      form.reset();
+      modal?.classList.add("hidden");
+      await renderReservations();
+    } catch (error) {
+      console.error(error);
     }
-
-    editingReservationId = null;
-    form.reset();
-    modal?.classList.add("hidden");
-    await renderReservations();
   });
 
   const adminForm = document.querySelector("#adminFunctionForm");
@@ -207,18 +191,14 @@ export const homeController = async () => {
     const totalCapacity = parseInt(adminForm.totalCapacity.value);
 
     try {
-      await fetch(API_FUNCTIONS, {
-        method: "POST",
-        body: JSON.stringify({
-          movieTitle,
-          roomName,
-          date,
-          time,
-          totalCapacity,
-          availableSeats: totalCapacity,
-          status: "active",
-        }),
-        headers: { "Content-Type": "application/json" },
+      await http.post("/functions", {
+        movieTitle,
+        roomName,
+        date,
+        time,
+        totalCapacity,
+        availableSeats: totalCapacity,
+        status: "active",
       });
 
       adminForm.reset();
